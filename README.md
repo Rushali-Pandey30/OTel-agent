@@ -1,296 +1,382 @@
-# OTEL Agent Ansible Role
+# OpenTelemetry Agent Ansible Role
 
-## Overview
+This role installs, configures, starts, and validates the OpenTelemetry Agent on RHEL-based Linux servers using the shared GitOps Ansible repository model.
 
-This Ansible role is used to install and prepare the OpenTelemetry (OTEL) Agent on RHEL-based virtual machines. The purpose of this role is to make the VM ready with the OTEL Agent installed and its service enabled and running. This role is intended to be executed as part of the VM/image preparation process. The role does not configure the application or application-specific OTEL telemetry settings.
+The role is designed to be reusable across multiple servers and environments.
 
-## Scope
+The role currently focuses on VM-level Linux log collection and forwarding logs to the configured OpenTelemetry Collector.
 
-This role performs the following activities:
+Application-specific instrumentation is intentionally outside the scope of this role.
 
-1. Checks that the target VM is running a supported RHEL-based operating system.
-2. Checks whether the OTEL Agent package is already installed.
-3. Checks whether the required OTEL installation variables are available.
-4. Downloads the OTEL Agent package from the approved artifact/package source.
-5. Uses authentication credentials when required by the artifact source.
-6. Installs the OTEL Agent package.
-7. Enables the OTEL Agent system service.
-8. Starts the OTEL Agent service.
-9. Validates that the OTEL Agent service is running.
-10. Validates that the OTEL Agent service is enabled.
+---
 
-## Out of Scope
+## this role is placed : 
 
-This role is only responsible for OTEL Agent installation and basic service readiness.
+Copy this folder into:
 
-The following activities are outside the scope of this role:
+```text
+ansible-infra-automation/
+└── roles/
+    └── otel_agent/
+```
 
-* Application configuration
-* Application instrumentation
-* Application-specific telemetry configuration
-* OTEL backend configuration
-* Central OTEL Collector configuration
-* Dashboards
-* Monitoring platform configuration
-* Application-specific receivers or exporters
-* Kubernetes configuration
-* Business/application-specific endpoints
-
-Application-specific OTEL configuration is handled by the responsible application/configuration team.
-
-## Role Structure
+The role structure is :
 
 ```text
 roles/
 └── otel_agent/
     ├── defaults/
     │   └── main.yml
-    │
     ├── tasks/
     │   ├── main.yml
     │   ├── precheck.yml
+    │   ├── prerequisites.yml
     │   ├── install.yml
+    │   ├── configure.yml
+    │   ├── service.yml
     │   └── validate.yml
-    │
-    ├── handlers/
-    │   └── main.yml
-    │
-    ├── files/
-    │
-    └── templates/
+    ├── templates/
+    └── README.md
 ```
 
-## File Description
+The `templates/` directory is intentionally empty.
 
-### defaults/main.yml
+No `files/`, `handlers/`, or `vars/` directories are required for the current implementation.
 
-Contains the default variables used by the OTEL Agent installation role.
+---
 
-Examples of values expected by the role include:
+The role is intended to be applied to multiple Linux servers through the shared inventory.
 
-* OTEL package name
-* OTEL package version
-* Artifact/package source URL
-* Artifact authentication information
-* Temporary package download location
-* OTEL installation path
-* OTEL service name
-* Package download timeout
+The role itself does not contain environment-specific server names or IP addresses.
 
-Production values should be supplied according to the project's approved configuration.
+---
 
-Sensitive credentials must not be hardcoded in the role or committed to GitHub.
+## Required environment variables: 
 
-### tasks/main.yml
+The main variables required by the role are:
+
+```text
+otel_package_url
+collector_host
+collector_port
+otel_service_name
+otel_install_dir
+otel_config_dir
+otel_log_dir
+otel_config_file
+otel_binary_path
+```
+
+### `otel_package_url`
+
+Location of the OpenTelemetry Agent RPM in the organization's internal Artifactory.
+
+The role does not download the package from a public internet source.
+
+### `collector_host`
+
+Hostname or IP address of the OpenTelemetry Collector endpoint.
+
+### `collector_port`
+
+Port used for OTLP communication.
+
+The current default is:
+
+```text
+4317
+```
+
+### `otel_service_name`
+
+Logical OpenTelemetry service/resource name used by the Agent.
+
+### `otel_install_dir`
+
+Directory used for OpenTelemetry installation-related files.
+
+### `otel_config_dir`
+
+Directory containing the OpenTelemetry Agent configuration.
+
+### `otel_log_dir`
+
+Directory reserved for OpenTelemetry Agent-related logs.
+
+### `otel_config_file`
+
+Full path of the OpenTelemetry Agent configuration file.
+
+### `otel_binary_path`
+
+Path of the OpenTelemetry executable installed by the RPM.
+
+This value must match the actual binary provided by the internal RPM.
+
+---
+
+## Role execution order
+
+The role executes the following task files in order:
+
+```text
+main.yml
+ ├── precheck.yml
+ ├── prerequisites.yml
+ ├── install.yml
+ ├── configure.yml
+ ├── service.yml
+ └── validate.yml
+```
+
+Each file has a specific responsibility.
+
+---
+
+## `tasks/main.yml`
 
 This is the main entry point for the role.
 
-It calls the individual task files in the required order:
+It controls the execution order of the other task files.
+
+It does not contain the installation or configuration logic itself.
+
+It ensures that the role follows the defined lifecycle:
 
 ```text
-precheck
+Precheck
    ↓
-install
+Prerequisites
    ↓
-validate
+Install
+   ↓
+Configure
+   ↓
+Service
+   ↓
+Validate
 ```
 
-Keeping these activities in separate files makes the role easier to maintain.
+---
 
-### tasks/precheck.yml
+## `tasks/precheck.yml`
 
-Performs checks before installation.
+This file performs checks before making installation changes.
 
-The prechecks include:
+It:
 
-* Operating system validation
-* OTEL package status check
-* Required variable validation
+* Verifies that the target server is RHEL-based.
+* Collects basic operating-system information.
+* Checks basic system resources such as memory and disk space.
+* Checks whether the required Linux log files are available.
+* Checks connectivity to the configured OpenTelemetry Collector endpoint.
 
-The purpose is to identify installation problems before attempting to install the package.
+---
 
-### tasks/install.yml
+## `tasks/prerequisites.yml`
 
-Performs the actual OTEL Agent installation.
+This file installs only the operating-system packages required by the OpenTelemetry Agent role.
 
-The installation flow is:
+The current prerequisites are limited to packages required for:
+
+* RPM download/connectivity.
+* Certificate handling.
+* Collector connectivity testing.
+* Linux file permission management.
+
+No application runtime such as Java, Python, Node.js, or .NET is installed.
+
+---
+
+## `tasks/install.yml`
+
+This file performs the OpenTelemetry Agent installation.
+
+It is responsible for:
+
+* Creating the OpenTelemetry service user.
+* Creating the OpenTelemetry service group.
+* Creating required directories.
+* Downloading the Agent RPM from internal Artifactory.
+* Installing the RPM.
+* Verifying that the RPM installation completed successfully.
+
+The RPM source is controlled through `otel_package_url`.
+
+The role does not contain a public OpenTelemetry download URL.
+
+---
+
+## `tasks/configure.yml`
+
+This file creates the OpenTelemetry Agent configuration.
+
+The configuration is created directly using the Ansible `copy` module.
+
+The configuration currently:
+
+* Enables the health check extension.
+* Uses the `filelog` receiver.
+* Collects `/var/log/messages`.
+* Collects `/var/log/secure`.
+* Uses the batch processor.
+* Exports logs using OTLP.
+* Sends logs to `collector_host:collector_port`.
+
+The Agent configuration is therefore focused only on VM-level Linux log collection.
+
+No application-specific log paths or instrumentation are included.
+
+This file also handles the required permissions so that the dedicated OpenTelemetry service user can read the configured Linux log files.
+
+---
+
+## `tasks/service.yml`
+
+This file manages the OpenTelemetry Agent systemd service.
+
+It is responsible for:
+
+* Creating the systemd service definition.
+* Configuring the Agent to run using the dedicated OpenTelemetry service account.
+* Referencing the configured Agent binary.
+* Referencing the configured Agent configuration file.
+* Reloading systemd.
+* Enabling the service.
+* Starting the service.
+* Configuring basic restart behavior if the Agent exits unexpectedly.
+
+The systemd service allows the Agent to start automatically when the server starts.
+
+---
+
+## `tasks/validate.yml`
+
+This file performs post-installation validation.
+
+It validates:
+
+* OpenTelemetry Agent service status.
+* OpenTelemetry Agent process status.
+* Local Agent health endpoint.
+* Connectivity to the configured Collector endpoint.
+* Test log generation.
+* Recent Agent service logs.
+
+The validation is intended to confirm that the Agent is installed, running, and able to perform the basic log-forwarding function.
+
+---
+
+## Linux logs collected
+
+The current role collects:
 
 ```text
-Approved artifact/package source
-            ↓
-      Download package
-            ↓
-       Install package
-            ↓
-    Enable OTEL service
-            ↓
-     Start OTEL service
+/var/log/messages
+/var/log/secure
 ```
 
-The artifact source may require authentication.
+These are treated as VM-level operating-system logs.
 
-The following information may therefore be required:
+Application logs are not included because the application architecture is currently unknown.
 
-* Artifact/package URL
-* Username, if required
-* Password/token, if required
-* Other authentication information required by the approved artifact source
+Additional log files can be added later when requirements are confirmed.
 
-Actual credentials must be provided securely and must not be stored as plain text in the role.
+---
 
-### tasks/validate.yml
+## OpenTelemetry Collector configuration
 
-Validates the OTEL Agent installation after the installation tasks complete.
+The Collector is treated as an external dependency.
 
-The validation checks include:
+This role does not:
 
-* OTEL service status
-* Whether the service is running
-* Whether the service is enabled
+* Install the Collector.
+* Configure the Collector.
+* Modify Collector pipelines.
+* Configure Collector exporters.
 
-If the service is not running or enabled as expected, the Ansible execution should report the installation as unsuccessful.
-
-### handlers/main.yml
-
-Contains service handlers that can be triggered when an OTEL-related change requires a service restart.
-
-Currently the role contains a handler for restarting the OTEL Agent service.
-
-### files/
-
-Reserved for static files that may need to be copied to the target VM.
-
-The directory can remain empty when the OTEL package is downloaded directly from an approved artifact/package source.
-
-### templates/
-
-Reserved for dynamically generated configuration files.
-
-No OTEL configuration template is currently required because application-specific configuration is outside the scope of this role.
-
-## Variables
-
-The following variables are expected by the role.
-
-| Variable                 | Purpose                                                            |
-| ------------------------ | ------------------------------------------------------------------ |
-| `otel_package_name`      | Name of the OTEL Agent package                                     |
-| `otel_package_version`   | Version of the OTEL Agent package                                  |
-| `otel_artifact_url`      | URL of the approved artifact/package source                        |
-| `otel_artifact_username` | Username required for artifact authentication, if applicable       |
-| `otel_artifact_password` | Password/token required for artifact authentication, if applicable |
-| `otel_download_path`     | Temporary location where the package is downloaded on the VM       |
-| `otel_install_path`      | OTEL Agent installation path                                       |
-| `otel_service_name`      | Name of the OTEL system service                                    |
-| `otel_download_timeout`  | Timeout used while downloading the package                         |
-
-The actual production values depend on the project's approved OTEL package, artifact source, authentication mechanism, and service details.
-
-## Secrets
-
-Authentication information must not be hardcoded in:
-
-* `defaults/main.yml`
-* `tasks/*.yml`
-* `README.md`
-* GitHub repository files
-
-If the artifact/package source requires authentication, the required credentials should be retrieved/provided through the project's approved secret-management mechanism.
-
-Google Secret Manager is the designated secret store for project secrets.
-
-The role should consume the required credential values without storing the actual secret values in source control.
-
-## Package Source
-
-The OTEL Agent package must be obtained from an approved package/artifact source.
-
-The final source is project-dependent and may be an enterprise artifact repository or another approved package distribution mechanism.
-
-The following value is therefore kept configurable:
+The Agent only requires the Collector endpoint:
 
 ```text
-otel_artifact_url
+collector_host
+collector_port
 ```
 
-The role does not assume a specific artifact vendor.
-
-## Installation Flow
-
-The overall role execution is:
+The current default port is:
 
 ```text
-Start OTEL Agent role
-        |
-        v
-Check RHEL
-        |
-        v
-Check existing OTEL installation
-        |
-        v
-Check required variables
-        |
-        v
-Download OTEL package
-        |
-        v
-Install OTEL package
-        |
-        v
-Enable OTEL service
-        |
-        v
-Start OTEL service
-        |
-        v
-Validate service
-        |
-        v
-Installation completed
+4317
 ```
 
-## Idempotency
+---
 
-The role is designed to avoid unnecessarily reinstalling the OTEL Agent when the package is already installed.
+## Application instrumentation
 
-Before installation, the role checks the installed package information.
+Application instrumentation is intentionally not included.
 
-If the OTEL package is already present, the installation task is skipped.
+The role does not assume that the servers run:
 
-The service enable/start operations ensure that the OTEL service is available in the expected state.
+* Java
+* Python
+* Node.js
+* .NET
+* Tomcat
+* JBoss
+* WebLogic
+* Any other specific application
 
-## Prerequisites
+If application telemetry is required later, it should be designed and added based on the actual application architecture.
 
-Before executing the role, the following information should be available:
+---
 
-* Supported RHEL VM
-* Approved OTEL Agent package
-* Approved artifact/package source
-* Required artifact authentication method
-* Required credentials, if authentication is needed
-* OTEL package name
-* OTEL service name
-* Required installation path
+## Security considerations
 
-The target VM must also be reachable by Ansible with the required privileges to install packages and manage system services.
+The OpenTelemetry Agent runs using a dedicated service account rather than unnecessarily running the entire process as root.
 
-## Expected Result
+The Agent requires read access to the Linux log files it collects.
 
-After successful execution of the role:
+Sensitive credentials, certificates, or authentication information should not be hardcoded in the role or committed to Git.
 
-* OTEL Agent is installed on the VM.
-* The OTEL Agent service exists.
-* The OTEL Agent service is enabled.
-* The OTEL Agent service is running.
-* The VM is ready for the application/configuration team to apply their required application-specific configuration.
+If the internal Artifactory requires authentication, the approved enterprise authentication mechanism should be used.
 
-## Important Notes
+If the Collector requires TLS or authentication, those requirements should be added once the approved security configuration is available.
 
-This role prepares the VM with the OTEL Agent installation.
+The current basic configuration should therefore be treated as the initial implementation rather than the final production security configuration.
 
-It does not define how the application will use OTEL or what application-specific telemetry configuration will be applied.
+---
 
-The OTEL package name, package version, artifact URL, service name, authentication method, installation path, and other environment-specific values must be confirmed with the relevant project team before production use.
+## Validation checklist
 
-No production credentials or secret values should be committed to the repository.
+The role validates:
+
+* RHEL-based operating system
+* Basic system information
+* Disk availability
+* Required Linux log files
+* Collector connectivity
+* Required OS packages
+* OpenTelemetry user and group
+* OpenTelemetry RPM installation
+* Agent configuration
+* Linux log file permissions
+* systemd service
+* Agent process
+* Agent health endpoint
+* Test log generation
+* Recent Agent logs
+
+---
+
+## Important notes
+
+* This role is designed to be reusable across multiple RHEL-based servers.
+* No environment-specific server name or IP address is hardcoded inside the role.
+* Collector information is controlled through variables.
+* The OpenTelemetry RPM is sourced from internal Artifactory.
+* No public download source is used.
+* No passwords, certificates, or other sensitive values should be stored directly in Git.
+* The role does not install or configure an OpenTelemetry Collector.
+* The role does not perform application-specific instrumentation.
+* Java, Python, Node.js, .NET, or any other application runtime is not installed.
+* The `templates` directory is intentionally empty.
+* The role is intentionally kept simple and can be extended when additional requirements are confirmed.
