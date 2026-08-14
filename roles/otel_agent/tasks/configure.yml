@@ -1,0 +1,50 @@
+---
+- name: Create OpenTelemetry Agent configuration
+  ansible.builtin.copy:
+    dest: "{{ otel_config_file }}"
+    owner: root
+    group: otel
+    mode: "0640"
+    content: |
+      extensions:
+        health_check:
+          endpoint: "127.0.0.1:13133"
+
+      receivers:
+        filelog:
+          include:
+            - /var/log/messages
+            - /var/log/secure
+          start_at: end
+
+      processors:
+        batch:
+
+      exporters:
+        otlp:
+          endpoint: "{{ collector_host }}:{{ collector_port }}"
+          tls:
+            insecure: true
+
+      service:
+        extensions:
+          - health_check
+
+        pipelines:
+          logs:
+            receivers:
+              - filelog
+            processors:
+              - batch
+            exporters:
+              - otlp
+
+- name: Allow otel user to read /var/log/messages
+  ansible.builtin.command:
+    cmd: setfacl -m u:otel:r /var/log/messages
+  changed_when: false
+
+- name: Allow otel user to read /var/log/secure
+  ansible.builtin.command:
+    cmd: setfacl -m u:otel:r /var/log/secure
+  changed_when: false

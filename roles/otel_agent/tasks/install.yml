@@ -1,0 +1,61 @@
+---
+- name: Create OpenTelemetry group
+  ansible.builtin.group:
+    name: otel
+    state: present
+
+- name: Create OpenTelemetry user
+  ansible.builtin.user:
+    name: otel
+    group: otel
+    system: true
+    shell: /sbin/nologin
+    create_home: false
+    state: present
+
+- name: Create OpenTelemetry installation directory
+  ansible.builtin.file:
+    path: "{{ otel_install_dir }}"
+    state: directory
+    owner: otel
+    group: otel
+    mode: "0755"
+
+- name: Create OpenTelemetry configuration directory
+  ansible.builtin.file:
+    path: "{{ otel_config_dir }}"
+    state: directory
+    owner: root
+    group: otel
+    mode: "0750" # will be changed 
+
+- name: Create OpenTelemetry log directory
+  ansible.builtin.file:
+    path: "{{ otel_log_dir }}"
+    state: directory
+    owner: otel
+    group: otel
+    mode: "0750" # will be changed
+
+- name: Download OpenTelemetry Agent RPM from internal Artifactory
+  ansible.builtin.get_url:
+    url: "{{ otel_package_url }}"
+    dest: "{{ otel_install_dir }}/otel-agent.rpm"
+    timeout: 60
+    mode: "0644" # will be changed
+
+- name: Install OpenTelemetry Agent RPM
+  ansible.builtin.dnf:
+    name: "{{ otel_install_dir }}/otel-agent.rpm"
+    state: present
+    disable_gpg_check: true
+
+- name: Verify OpenTelemetry Agent package installation
+  ansible.builtin.command:
+    cmd: rpm -q otel-agent
+  register: otel_package_check
+  changed_when: false
+
+- name: Display installed package
+  ansible.builtin.debug:
+    var: otel_package_check.stdout

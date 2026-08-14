@@ -1,0 +1,26 @@
+---
+# Internal Artifactory location of the OpenTelemetry Agent RPM
+otel_package_url: "https://sample_artifactory/otel/otel-agent.rpm"
+
+# Collector VM
+collector_host: "collector.example.internal"
+collector_port: 4317
+
+# OpenTelemetry service/resource name
+otel_service_name: "linux-agent"
+
+# Installation and configuration paths
+otel_install_dir: "/opt/otel"
+otel_config_dir: "/etc/otel-agent"
+otel_log_dir: "/var/log/otel-agent"
+otel_config_file: "/etc/otel-agent/config.yaml"
+
+# Binary installed by the internal RPM. Needs to be changed according to the actual path.
+otel_binary_path: "/usr/bin/otel-agent"
+
+# Application log paths
+# These should be overridden per host/environment
+# based on where the application writes its logs.
+otel_application_log_paths:
+  - /opt/myapp/logs/*.log
+  - /opt/myapp/logs/error/*.log

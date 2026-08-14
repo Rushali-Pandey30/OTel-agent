@@ -1,0 +1,9 @@
+---
+- name: Install required OS packages
+  ansible.builtin.dnf:
+    name:
+      - curl
+      - ca-certificates
+      - nmap-ncat
+      - acl
+    state: present

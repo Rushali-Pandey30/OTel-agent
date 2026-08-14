@@ -1,0 +1,37 @@
+---
+- name: Create OpenTelemetry Agent systemd service
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/otel-agent.service
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=OpenTelemetry Agent
+      After=network-online.target
+      Wants=network-online.target
+
+      [Service]
+      Type=simple
+      User=otel
+      Group=otel
+      ExecStart={{ otel_binary_path }} --config={{ otel_config_file }}
+      Restart=on-failure
+      RestartSec=5
+
+      [Install]
+      WantedBy=multi-user.target
+
+- name: Reload systemd
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: Enable OpenTelemetry Agent
+  ansible.builtin.systemd:
+    name: otel-agent
+    enabled: true
+
+- name: Start OpenTelemetry Agent
+  ansible.builtin.systemd:
+    name: otel-agent
+    state: started

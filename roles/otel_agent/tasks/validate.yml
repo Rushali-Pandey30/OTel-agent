@@ -1,0 +1,69 @@
+---
+- name: Check OpenTelemetry Agent service status
+  ansible.builtin.command:
+    cmd: systemctl is-active otel-agent
+  register: otel_service_status
+  changed_when: false
+
+- name: Display service status
+  ansible.builtin.debug:
+    msg: "OpenTelemetry Agent service status: {{ otel_service_status.stdout }}"
+
+- name: Verify OpenTelemetry Agent service is active
+  ansible.builtin.assert:
+    that:
+      - otel_service_status.stdout == "active"
+    fail_msg: "OpenTelemetry Agent service is not active."
+    success_msg: "OpenTelemetry Agent service is active."
+
+- name: Check OpenTelemetry Agent process
+  ansible.builtin.shell: |
+    pgrep -af "{{ otel_binary_path }}"
+  register: otel_process
+  changed_when: false
+
+- name: Display OpenTelemetry Agent process
+  ansible.builtin.debug:
+    var: otel_process.stdout_lines
+
+- name: Check local health endpoint
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:13133/"
+    method: GET
+    status_code: 200
+  register: otel_health
+  retries: 5
+  delay: 2
+  until: otel_health.status == 200
+
+- name: Display health check result
+  ansible.builtin.debug:
+    msg: "OpenTelemetry Agent health endpoint is responding."
+
+- name: Check Collector TCP connectivity using nc
+  ansible.builtin.command:
+    cmd: "nc -zv -w 5 {{ collector_host }} {{ collector_port }}"
+  register: collector_nc_check
+  changed_when: false
+
+- name: Display Collector connectivity result
+  ansible.builtin.debug:
+    var: collector_nc_check.stderr_lines
+
+- name: Generate test log message
+  ansible.builtin.command:
+    cmd: logger "OTEL_AGENT_TEST - OpenTelemetry Agent validation message"
+
+- name: Wait briefly for log collection
+  ansible.builtin.pause:
+    seconds: 5
+
+- name: Show recent OpenTelemetry Agent logs
+  ansible.builtin.command:
+    cmd: journalctl -u otel-agent -n 30 --no-pager
+  register: otel_journal
+  changed_when: false
+
+- name: Display recent OpenTelemetry Agent logs
+  ansible.builtin.debug:
+    var: otel_journal.stdout_lines

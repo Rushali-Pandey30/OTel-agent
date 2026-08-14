@@ -1,0 +1,41 @@
+---
+- name: Display operating system information
+  ansible.builtin.debug:
+    msg:
+      - "Distribution: {{ ansible_facts.distribution }}"
+      - "Version: {{ ansible_facts.distribution_version }}"
+      - "OS Family: {{ ansible_facts.os_family }}"
+      - "Architecture: {{ ansible_facts.architecture }}"
+      - "Memory MB: {{ ansible_facts.memtotal_mb }}"
+
+- name: Verify that target VM is RHEL-based
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.os_family == "RedHat"
+    fail_msg: "This role supports RHEL-based operating systems only."
+    success_msg: "RHEL-based operating system detected."
+
+- name: Verify required Linux log files exist
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - /var/log/messages
+    - /var/log/secure
+  register: log_file_checks
+
+- name: Display log file status
+  ansible.builtin.debug:
+    msg: "{{ item.item }} exists={{ item.stat.exists }}"
+  loop: "{{ log_file_checks.results }}"
+
+- name: Check Collector connectivity from Agent VM
+  ansible.builtin.wait_for:
+    host: "{{ collector_host }}"
+    port: "{{ collector_port }}"
+    state: started
+    timeout: 5
+  register: collector_connectivity
+
+- name: Display Collector connectivity result
+  ansible.builtin.debug:
+    msg: "Collector {{ collector_host }}:{{ collector_port }} is reachable."
